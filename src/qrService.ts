@@ -15,9 +15,9 @@ export interface QrArtifact {
 }
 
 export const qrColorOptions = [
+  { value: NAVY, label: 'Navy on White', backgroundColor: '#ffffff' },
   { value: '#000000', label: 'Black on White', backgroundColor: '#ffffff' },
   { value: '#ffffff', label: 'White on Navy', backgroundColor: NAVY },
-  { value: NAVY, label: 'Navy on White', backgroundColor: '#ffffff' },
 ] as const
 
 export type QrColor = (typeof qrColorOptions)[number]['value']
