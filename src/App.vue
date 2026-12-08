@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { createQrArtifact, type QrArtifact } from './qrService'
-import logoUrl from './assets/logo.svg'
+import { createQrArtifact, qrColorOptions, type QrArtifact, type QrColor } from './qrService'
 
 const input = ref('')
 const includeLogo = ref(true)
+const qrColor = ref<QrColor>('#1b3e4a')
 const generating = ref(false)
 const errorMessage = ref('')
 const artifact = ref<QrArtifact | null>(null)
@@ -15,7 +15,7 @@ async function generateQr(): Promise<void> {
   generating.value = true
 
   try {
-    artifact.value = await createQrArtifact(input.value.trim(), includeLogo.value)
+    artifact.value = await createQrArtifact(input.value.trim(), includeLogo.value, qrColor.value)
   } catch (error) {
     errorMessage.value = error instanceof Error
       ? error.message
@@ -35,22 +35,10 @@ function download(data: string, filename: string): void {
 
 <template>
   <main class="page-shell">
-    <header class="topbar">
-      <a class="brand" href="/" aria-label="Beeston Free QR home">
-        <img :src="logoUrl" alt="" />
-        <span>beeston<span class="brand-light">free</span>qr</span>
-      </a>
-      <span class="topbar-note">FREE FOREVER · NO SIGN-UP</span>
-    </header>
-
     <section class="hero" aria-labelledby="page-title">
       <div class="hero-copy">
-        <p class="eyebrow"><span class="eyebrow-dot"></span> SIMPLE. FREE. YOURS.</p>
-        <h1 id="page-title">Make a QR.<br /><span>Make it yours.</span></h1>
-        <p class="intro">
-          Turn any link into a QR code that’s ready to share. Add your logo,
-          test it, and download in a tap.
-        </p>
+        <h1 id="page-title">Beeston Free QR Code Tool</h1>
+        <p class="intro">Turn any link into a QR code with the Beeston Free logo</p>
 
         <form class="generator-card" @submit.prevent="generateQr">
           <label for="url-input">Your destination URL</label>
@@ -59,12 +47,34 @@ function download(data: string, filename: string): void {
             <input
               id="url-input"
               v-model="input"
-              type="url"
+              type="text"
               inputmode="url"
-              placeholder="https://yourwebsite.com"
+              placeholder="example.com"
               autocomplete="url"
               required
             />
+          </div>
+
+          <div class="color-selector" role="group" aria-labelledby="color-selector-label">
+            <p id="color-selector-label" class="color-selector-label">QR code colour</p>
+            <div class="color-options" role="radiogroup" aria-label="QR code colour">
+              <label
+                v-for="option in qrColorOptions"
+                :key="option.value"
+                class="color-option"
+                :class="{ selected: qrColor === option.value }"
+              >
+                <input
+                  v-model="qrColor"
+                  type="radio"
+                  name="qr-color"
+                  :value="option.value"
+                  :aria-label="option.label"
+                />
+                <span class="color-swatch" :style="{ backgroundColor: option.value }"></span>
+                <span>{{ option.label }}</span>
+              </label>
+            </div>
           </div>
 
           <label class="logo-toggle" for="logo-toggle">
@@ -106,24 +116,13 @@ function download(data: string, filename: string): void {
               alt="Generated QR code"
               class="generated-qr"
             />
-            <div v-else class="sample-qr" aria-hidden="true">
-              <svg viewBox="0 0 240 240" fill="none">
-                <rect width="240" height="240" fill="white" />
-                <path
-                  d="M24 24h66v66H24zM34 34v46h46V34H34zm14 14h18v18H48zM150 24h66v66h-66zM160 34v46h46V34h-46zm14 14h18v18h-18zM24 150h66v66H24zM34 160v46h46v-46H34zm14 14h18v18H48zM108 24h14v14h-14zM108 52h14v14h-14zM108 80h14v14h-14zM136 108h14v14h-14zM164 108h14v14h-14zM192 108h24v14h-24zM108 136h14v28h-14zM136 150h14v14h-14zM164 136h14v14h-14zM192 150h24v14h-24zM108 178h14v38h-14zM136 178h28v14h-28zM178 178h14v14h-14zM206 178h10v38h-10zM150 206h28v10h-28zM192 192h14v14h-14z"
-                  fill="#17221e"
-                />
-              </svg>
-              <img :src="logoUrl" alt="" class="sample-logo" />
+            <div v-else class="preview-placeholder">
+              <span>Enter a URL to create your QR code</span>
             </div>
           </div>
           <div v-if="artifact" class="scanability" :class="{ passed: artifact.scannable }" role="status">
             <span>{{ artifact.scannable ? '✓' : '!' }}</span>
             {{ artifact.scanabilityMessage }}
-          </div>
-          <div v-else class="preview-caption">
-            <span>YOUR LINK, MADE SCANNABLE</span>
-            <span>1200 × 1200 PX</span>
           </div>
           <div class="download-actions">
             <button
@@ -132,7 +131,9 @@ function download(data: string, filename: string): void {
               :disabled="!artifact?.scannable"
               @click="artifact && download(artifact.png, 'beeston-free-qr.png')"
             >
-              Download PNG <span aria-hidden="true">↓</span>
+              Download PNG
+              <span aria-hidden="true">↓</span>
+              <span class="resolution">(1200 × 1200 PX)</span>
             </button>
             <button
               class="svg-button"
@@ -151,8 +152,7 @@ function download(data: string, filename: string): void {
     </section>
 
     <footer class="footer">
-      <span>Made for sharing good things.</span>
-      <span>BEESTON FREE QR <span aria-hidden="true">·</span> 2026</span>
+      <span>2026</span>
     </footer>
   </main>
 </template>
