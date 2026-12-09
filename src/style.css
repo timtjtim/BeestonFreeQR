@@ -323,7 +323,6 @@ h1 {
   outline-offset: 3px;
 }
 
-.generate-button,
 .download-button {
   display: flex;
   align-items: center;
@@ -340,17 +339,11 @@ h1 {
   transition: background 150ms ease, transform 150ms ease;
 }
 
-.generate-button {
-  margin-top: 18px;
-}
-
-.generate-button:hover:not(:disabled),
 .download-button:hover:not(:disabled) {
   background: var(--green-dark);
   transform: translateY(-1px);
 }
 
-.generate-button:disabled,
 .download-button:disabled,
 .svg-button:disabled {
   cursor: not-allowed;
@@ -361,11 +354,12 @@ h1 {
   font-size: 10px;
 }
 
-.spinner {
+.status-spinner {
+  display: inline-block;
   width: 15px;
   height: 15px;
-  border: 2px solid rgba(255, 255, 255, 0.45);
-  border-top-color: white;
+  border: 2px solid #dfe4dc;
+  border-top-color: var(--green);
   border-radius: 50%;
   animation: spin 700ms linear infinite;
 }
@@ -463,6 +457,15 @@ h1 {
   background: #69a27c;
 }
 
+.preview-status.is-generating > span {
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid #dfe4dc;
+  border-top-color: var(--green);
+  background: transparent;
+  animation: spin 700ms linear infinite;
+}
+
 .qr-preview {
   display: grid;
   width: 100%;
@@ -484,8 +487,10 @@ h1 {
   display: grid;
   width: 100%;
   height: 100%;
+  align-content: center;
+  justify-items: center;
+  gap: 12px;
   padding: 24px;
-  place-items: center;
   color: #929991;
   font-size: 13px;
   text-align: center;

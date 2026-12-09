@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { createQrArtifact, qrColorOptions, type QrArtifact, type QrColor } from './qrService'
 
 const input = ref('')
@@ -8,22 +8,45 @@ const qrColor = ref<QrColor>('#1b3e4a')
 const generating = ref(false)
 const errorMessage = ref('')
 const artifact = ref<QrArtifact | null>(null)
+let generationId = 0
 
-async function generateQr(): Promise<void> {
+watch([input, includeLogo, qrColor], ([url, logo, color], _previous, onCleanup) => {
+  const currentGenerationId = ++generationId
+  const trimmedUrl = url.trim()
   errorMessage.value = ''
   artifact.value = null
-  generating.value = true
+  generating.value = false
 
-  try {
-    artifact.value = await createQrArtifact(input.value.trim(), includeLogo.value, qrColor.value)
-  } catch (error) {
-    errorMessage.value = error instanceof Error
-      ? error.message
-      : 'Something went wrong while generating your QR code.'
-  } finally {
-    generating.value = false
+  if (!trimmedUrl) {
+    return
   }
-}
+
+  const timeout = window.setTimeout(async () => {
+    if (currentGenerationId !== generationId) {
+      return
+    }
+
+    generating.value = true
+    try {
+      const result = await createQrArtifact(trimmedUrl, logo, color)
+      if (currentGenerationId === generationId) {
+        artifact.value = result
+      }
+    } catch (error) {
+      if (currentGenerationId === generationId) {
+        errorMessage.value = error instanceof Error
+          ? error.message
+          : 'Something went wrong while generating your QR code.'
+      }
+    } finally {
+      if (currentGenerationId === generationId) {
+        generating.value = false
+      }
+    }
+  }, 300)
+
+  onCleanup(() => window.clearTimeout(timeout))
+})
 
 function download(data: string, filename: string): void {
   const link = document.createElement('a')
@@ -40,7 +63,7 @@ function download(data: string, filename: string): void {
         <h1 id="page-title">Beeston Free QR Code Tool</h1>
         <p class="intro">Turn any link into a QR code with the Beeston Free logo</p>
 
-        <form class="generator-card" @submit.prevent="generateQr">
+        <div class="generator-card">
           <label for="url-input">Your destination URL</label>
           <div class="url-field">
             <span class="link-icon" aria-hidden="true">↗</span>
@@ -86,17 +109,12 @@ function download(data: string, filename: string): void {
             <span class="switch" aria-hidden="true"></span>
           </label>
 
-          <button class="generate-button" type="submit" :disabled="generating">
-            <span v-if="generating" class="spinner" aria-hidden="true"></span>
-            {{ generating ? 'Making your QR…' : 'Make my QR code' }}
-            <span v-if="!generating" aria-hidden="true">↗</span>
-          </button>
           <p v-if="errorMessage" class="error-message" role="alert">{{ errorMessage }}</p>
-        </form>
+        </div>
 
         <div class="trust-note">
           <span aria-hidden="true">✓</span>
-          <p>Every code is scan-tested before you download.</p>
+          <p>Updates automatically and is scan-tested before download.</p>
         </div>
       </div>
 
@@ -105,8 +123,15 @@ function download(data: string, filename: string): void {
         <div class="preview-card">
           <div class="preview-heading">
             <span>YOUR QR CODE</span>
-            <span class="preview-status" :class="{ 'is-ready': artifact?.scannable }">
-              <span></span>{{ artifact ? (artifact.scannable ? 'SCAN-TESTED' : 'REVIEW') : 'PREVIEW' }}
+            <span
+              class="preview-status"
+              :class="{
+                'is-ready': artifact?.scannable,
+                'is-generating': generating,
+              }"
+            >
+              <span></span>
+              {{ generating ? 'GENERATING' : artifact ? (artifact.scannable ? 'SCAN-TESTED' : 'REVIEW') : 'PREVIEW' }}
             </span>
           </div>
           <div class="qr-preview">
@@ -117,7 +142,8 @@ function download(data: string, filename: string): void {
               class="generated-qr"
             />
             <div v-else class="preview-placeholder">
-              <span>Enter a URL to create your QR code</span>
+              <span v-if="generating" class="status-spinner" aria-hidden="true"></span>
+              <span>{{ generating ? 'Generating and scan-testing your QR code' : 'Enter a URL to create your QR code' }}</span>
             </div>
           </div>
           <div v-if="artifact" class="scanability" :class="{ passed: artifact.scannable }" role="status">
