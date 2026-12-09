@@ -4,8 +4,11 @@ A browser-based QR generator for HTTP and HTTPS URLs. Generated codes use high
 error correction, include the Beeston Free logo by default, and are decoded
 with jsQR after the optional logo has been applied. Downloads are enabled only
 when the final image decodes back to the entered URL.
-QR modules can be black, white, or `#1b3e4a`; white modules are placed on a
-contrasting dark background.
+QR modules can be black, white, or `#1b3e4a`, with an independently selected
+white, `#1b3e4a`, or transparent background. Matching opaque foreground and
+background colors cannot be selected. Transparent downloads should be placed
+on a background with sufficient contrast; the scan test composites them onto a
+contrasting color for verification.
 
 ## Run with Docker Compose
 

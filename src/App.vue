@@ -1,16 +1,20 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import {
+  backgroundColorOptions,
   createPngDataUrl,
   createQrArtifact,
   qrColorOptions,
   type QrArtifact,
+  type QrBackgroundColor,
   type QrColor,
 } from './qrService'
 
 const input = ref('')
 const includeLogo = ref(true)
 const qrColor = ref<QrColor>('#1b3e4a')
+const backgroundColor = ref<QrBackgroundColor>('transparent')
+const invalidColorCombination = computed(() => qrColor.value === backgroundColor.value)
 const generating = ref(false)
 const downloadingPng = ref(false)
 const errorMessage = ref('')
@@ -18,7 +22,7 @@ const downloadError = ref('')
 const artifact = ref<QrArtifact | null>(null)
 let generationId = 0
 
-watch([input, includeLogo, qrColor], ([url, logo, color], _previous, onCleanup) => {
+watch([input, includeLogo, qrColor, backgroundColor], ([url, logo, color, background], _previous, onCleanup) => {
   const currentGenerationId = ++generationId
   const trimmedUrl = url.trim()
   errorMessage.value = ''
@@ -29,6 +33,11 @@ watch([input, includeLogo, qrColor], ([url, logo, color], _previous, onCleanup) 
     return
   }
 
+  if (color === background) {
+    generating.value = false
+    return
+  }
+
   const timeout = window.setTimeout(async () => {
     if (currentGenerationId !== generationId) {
       return
@@ -36,7 +45,7 @@ watch([input, includeLogo, qrColor], ([url, logo, color], _previous, onCleanup) 
 
     generating.value = true
     try {
-      const result = await createQrArtifact(trimmedUrl, logo, color)
+      const result = await createQrArtifact(trimmedUrl, logo, color, background)
       if (currentGenerationId === generationId) {
         artifact.value = result
       }
@@ -105,31 +114,67 @@ async function downloadPng(): Promise<void> {
             />
           </div>
 
-          <div class="color-selector" role="group" aria-labelledby="color-selector-label">
-            <p id="color-selector-label" class="color-selector-label">QR code colour</p>
-            <div class="color-options" role="radiogroup" aria-label="QR code colour">
-              <label
-                v-for="option in qrColorOptions"
-                :key="option.value"
-                class="color-option"
-                :class="{ selected: qrColor === option.value }"
-              >
-                <input
-                  v-model="qrColor"
-                  type="radio"
-                  name="qr-color"
-                  :value="option.value"
-                  :aria-label="option.label"
-                />
-                <span class="color-swatch" :style="{ backgroundColor: option.value }"></span>
-                <span>{{ option.label }}</span>
-              </label>
-            </div>
+          <div class="color-selector" role="group" aria-label="QR and background colours">
+            <fieldset class="color-picker-group">
+              <legend class="color-selector-label">QR colour</legend>
+              <div class="color-options" role="radiogroup" aria-label="QR colour">
+                <label
+                  v-for="option in qrColorOptions"
+                  :key="option.value"
+                  class="color-option"
+                  :class="{
+                    selected: qrColor === option.value,
+                    'invalid-combination': invalidColorCombination && qrColor === option.value,
+                  }"
+                >
+                  <input
+                    v-model="qrColor"
+                    type="radio"
+                    name="qr-color"
+                    :value="option.value"
+                    :aria-label="option.label"
+                  />
+                  <span class="color-swatch" :style="{ backgroundColor: option.value }"></span>
+                  <span>{{ option.label }}</span>
+                </label>
+              </div>
+            </fieldset>
+            <fieldset class="color-picker-group">
+              <legend class="color-selector-label">Background colour</legend>
+              <div class="color-options" role="radiogroup" aria-label="Background colour">
+                <label
+                  v-for="option in backgroundColorOptions"
+                  :key="option.value"
+                  class="color-option"
+                  :class="{
+                    selected: backgroundColor === option.value,
+                    'invalid-combination': invalidColorCombination && backgroundColor === option.value,
+                  }"
+                >
+                  <input
+                    v-model="backgroundColor"
+                    type="radio"
+                    name="background-color"
+                    :value="option.value"
+                    :aria-label="option.label"
+                  />
+                  <span
+                    class="color-swatch"
+                    :class="{ 'transparent-swatch': option.value === 'transparent' }"
+                    :style="option.value === 'transparent' ? {} : { backgroundColor: option.value }"
+                  ></span>
+                  <span>{{ option.label }}</span>
+                </label>
+              </div>
+            </fieldset>
           </div>
+          <p v-if="invalidColorCombination" class="color-warning" role="alert">
+            QR and background colours must be different.
+          </p>
 
           <label class="logo-toggle" for="logo-toggle">
             <span class="toggle-copy">
-              <span class="toggle-title">Include your logo</span>
+              <span class="toggle-title">Include logo</span>
               <span class="toggle-description">Adds the Beeston Free logo to the centre</span>
             </span>
             <input id="logo-toggle" v-model="includeLogo" type="checkbox" role="switch" />
@@ -167,7 +212,10 @@ async function downloadPng(): Promise<void> {
               {{ generating ? 'GENERATING' : artifact && !artifact.scannable ? 'REVIEW' : 'SCAN-TESTED' }}
             </span>
           </div>
-          <div class="qr-preview">
+          <div
+            class="qr-preview"
+            :class="{ 'has-transparent-background': backgroundColor === 'transparent' && artifact }"
+          >
             <img
               v-if="artifact"
               :src="`data:image/svg+xml;charset=utf-8,${encodeURIComponent(artifact.svg)}`"

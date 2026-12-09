@@ -16,12 +16,19 @@ export interface QrArtifact {
 }
 
 export const qrColorOptions = [
-  { value: NAVY, label: 'Navy on White', backgroundColor: '#ffffff' },
-  { value: '#000000', label: 'Black on White', backgroundColor: '#ffffff' },
-  { value: '#ffffff', label: 'White on Navy', backgroundColor: NAVY },
+  { value: NAVY, label: 'Navy' },
+  { value: '#000000', label: 'Black' },
+  { value: '#ffffff', label: 'White' },
+] as const
+
+export const backgroundColorOptions = [
+  { value: 'transparent', label: 'Transparent' },
+  { value: '#ffffff', label: 'White' },
+  { value: NAVY, label: 'Navy' },
 ] as const
 
 export type QrColor = (typeof qrColorOptions)[number]['value']
+export type QrBackgroundColor = (typeof backgroundColorOptions)[number]['value']
 
 function svgDataUri(svg: string): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
@@ -59,7 +66,7 @@ function createQrSvg(
   modules: Uint8Array,
   moduleCount: number,
   qrColor: QrColor,
-  backgroundColor: string,
+  backgroundColor: QrBackgroundColor,
   includeLogo: boolean,
 ): string {
   const gridSize = moduleCount + QR_MARGIN_MODULES * 2
@@ -104,16 +111,20 @@ function createQrSvg(
   )
   const logoOverlay = logo
     ? `
-      <rect x="${logo.backingX}" y="${logo.backingY}"
+      ${backgroundColor === 'transparent' ? '' : `<rect x="${logo.backingX}" y="${logo.backingY}"
         width="${logo.backingSize}" height="${logo.backingSize}"
-        fill="${backgroundColor}"/>
+        fill="${backgroundColor}"/>`}
       <image x="${logo.centerX - logo.logoSize / 2}" y="${logo.centerY - logo.logoSize / 2}"
         width="${logo.logoSize}" height="${logo.logoSize}" href="${svgDataUri(logoColorSvg)}"
         preserveAspectRatio="xMidYMid meet"/>
     `
     : ''
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${OUTPUT_SIZE}" height="${OUTPUT_SIZE}" viewBox="0 0 ${gridSize} ${gridSize}" shape-rendering="crispEdges"><rect width="${gridSize}" height="${gridSize}" rx="${QR_CORNER_RADIUS_PERCENT}%" ry="${QR_CORNER_RADIUS_PERCENT}%" fill="${backgroundColor}"/><path fill="${qrColor}" d="${modulePath}"/>${logoOverlay}</svg>`
+  const background = backgroundColor === 'transparent'
+    ? ''
+    : `<rect width="${gridSize}" height="${gridSize}" rx="${QR_CORNER_RADIUS_PERCENT}%" ry="${QR_CORNER_RADIUS_PERCENT}%" fill="${backgroundColor}"/>`
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${OUTPUT_SIZE}" height="${OUTPUT_SIZE}" viewBox="0 0 ${gridSize} ${gridSize}" shape-rendering="crispEdges">${background}<path fill="${qrColor}" d="${modulePath}"/>${logoOverlay}</svg>`
 }
 
 function imageFromSvg(svg: string): Promise<HTMLImageElement> {
@@ -142,6 +153,7 @@ export async function createQrArtifact(
   input: string,
   includeLogo: boolean,
   qrColor: QrColor,
+  backgroundColor: QrBackgroundColor,
 ): Promise<QrArtifact> {
   const inputWithProtocol = /^[a-z][a-z\d+.-]*:\/\//i.test(input)
     ? input
@@ -158,12 +170,12 @@ export async function createQrArtifact(
     throw new Error('Enter a URL that starts with http:// or https://.')
   }
 
-  const colorOption = qrColorOptions.find((option) => option.value === qrColor)
-  if (!colorOption) {
+  const qrColorIsValid = qrColorOptions.some((option) => option.value === qrColor)
+  const backgroundColorIsValid = backgroundColorOptions.some((option) => option.value === backgroundColor)
+  if (!qrColorIsValid || !backgroundColorIsValid || qrColor === backgroundColor) {
     throw new Error('Choose a supported QR code color.')
   }
 
-  const backgroundColor = colorOption.backgroundColor
   const qrCode = QRCode.create(url.href, {
     errorCorrectionLevel: 'H',
   })
@@ -187,6 +199,11 @@ export async function createQrArtifact(
       throw new Error('This browser does not support scanability testing.')
     }
 
+    const scanBackground = backgroundColor === 'transparent'
+      ? qrColor === '#ffffff' ? NAVY : '#ffffff'
+      : backgroundColor
+    context.fillStyle = scanBackground
+    context.fillRect(0, 0, OUTPUT_SIZE, OUTPUT_SIZE)
     context.drawImage(image, 0, 0, OUTPUT_SIZE, OUTPUT_SIZE)
     const imageData = context.getImageData(0, 0, OUTPUT_SIZE, OUTPUT_SIZE)
     const decoded = jsQR(imageData.data, imageData.width, imageData.height, {

@@ -194,12 +194,21 @@ h1 {
   gap: 10px;
   margin: 0;
   padding: 18px 0;
-  border: 0;
   border-bottom: 1px solid #ecece5;
 }
 
-.color-selector-label {
+.color-picker-group {
+  display: block;
+  min-width: 0;
   margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.color-selector-label {
+  display: block;
+  margin: 0 0 10px;
+  padding: 0;
   color: #2a342e;
   font-size: 12px;
   font-weight: 700;
@@ -245,11 +254,36 @@ h1 {
   outline-offset: 2px;
 }
 
+.color-option.invalid-combination {
+  border-color: #c77922;
+  outline: 1px solid #c77922;
+  outline-offset: 1px;
+  color: #8a4c10;
+  background: #fff7eb;
+}
+
+.color-warning {
+  margin: 10px 0 0;
+  color: #9a5a18;
+  font-size: 11px;
+}
+
+.color-warning[role="alert"] {
+  border-left: 2px solid #c77922;
+  padding-left: 8px;
+}
+
 .color-swatch {
   width: 13px;
   height: 13px;
   border: 1px solid #d5dad3;
   border-radius: 50%;
+}
+
+.color-swatch.transparent-swatch {
+  background-color: #fff;
+  background-image: conic-gradient(#cdd2cc 25%, #fff 0 50%, #cdd2cc 0 75%, #fff 0);
+  background-size: 8px 8px;
 }
 
 .logo-toggle {
@@ -478,6 +512,12 @@ h1 {
   border: 1px solid #f0f0eb;
   border-radius: 8px;
   background: white;
+}
+
+.qr-preview.has-transparent-background {
+  background-color: #fff;
+  background-image: conic-gradient(#e5e9e4 25%, #fff 0 50%, #e5e9e4 0 75%, #fff 0);
+  background-size: 16px 16px;
 }
 
 .generated-qr {
