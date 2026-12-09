@@ -181,6 +181,7 @@ function download(data: string, filename: string): void {
 
     <footer class="footer">
       <span>2026</span>
+      <span class="footer-disclaimer">Not affiliated with Beeston Free Church.</span>
     </footer>
   </main>
 </template>
