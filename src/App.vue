@@ -15,7 +15,7 @@ watch([input, includeLogo, qrColor], ([url, logo, color], _previous, onCleanup) 
   const trimmedUrl = url.trim()
   errorMessage.value = ''
   artifact.value = null
-  generating.value = false
+  generating.value = Boolean(trimmedUrl)
 
   if (!trimmedUrl) {
     return
@@ -125,13 +125,19 @@ function download(data: string, filename: string): void {
             <span>YOUR QR CODE</span>
             <span
               class="preview-status"
+              role="status"
+              aria-live="polite"
+              :title="artifact?.scanabilityMessage"
               :class="{
                 'is-ready': artifact?.scannable,
                 'is-generating': generating,
+                'has-failed': artifact && !artifact.scannable,
               }"
             >
-              <span></span>
-              {{ generating ? 'GENERATING' : artifact ? (artifact.scannable ? 'SCAN-TESTED' : 'REVIEW') : 'PREVIEW' }}
+              <span class="preview-status-icon" aria-hidden="true">
+                {{ generating ? '' : artifact ? (artifact.scannable ? '✓' : '!') : '—' }}
+              </span>
+              {{ generating ? 'GENERATING' : artifact && !artifact.scannable ? 'REVIEW' : 'SCAN-TESTED' }}
             </span>
           </div>
           <div class="qr-preview">
@@ -145,10 +151,6 @@ function download(data: string, filename: string): void {
               <span v-if="generating" class="status-spinner" aria-hidden="true"></span>
               <span>{{ generating ? 'Generating and scan-testing your QR code' : 'Enter a URL to create your QR code' }}</span>
             </div>
-          </div>
-          <div v-if="artifact" class="scanability" :class="{ passed: artifact.scannable }" role="status">
-            <span>{{ artifact.scannable ? '✓' : '!' }}</span>
-            {{ artifact.scanabilityMessage }}
           </div>
           <div class="download-actions">
             <button

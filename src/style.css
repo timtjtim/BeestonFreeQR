@@ -442,27 +442,29 @@ h1 {
   color: #929991;
 }
 
-.preview-status > span {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #c1c6c0;
+.preview-status-icon {
+  display: inline-grid;
+  width: 12px;
+  height: 12px;
+  place-items: center;
+  font-size: 11px;
+  line-height: 12px;
 }
 
 .preview-status.is-ready {
   color: #4a8560;
 }
 
-.preview-status.is-ready > span {
-  background: #69a27c;
+.preview-status.has-failed {
+  color: #a63e35;
 }
 
-.preview-status.is-generating > span {
+.preview-status.is-generating .preview-status-icon {
   width: 8px;
   height: 8px;
   border: 1.5px solid #dfe4dc;
   border-top-color: var(--green);
-  background: transparent;
+  border-radius: 50%;
   animation: spin 700ms linear infinite;
 }
 
@@ -502,24 +504,6 @@ h1 {
   justify-content: space-between;
   color: #929991;
   font-size: 8px;
-}
-
-.scanability {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin: 0 0 14px;
-  color: #a63e35;
-  font-size: 11px;
-  line-height: 1.45;
-}
-
-.scanability > span {
-  font-weight: 700;
-}
-
-.scanability.passed {
-  color: #39744f;
 }
 
 .download-actions {
