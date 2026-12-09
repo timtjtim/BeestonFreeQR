@@ -197,11 +197,6 @@ async function downloadPng(): Promise<void> {
           </label>
 
         </div>
-
-        <div class="trust-note">
-          <span aria-hidden="true">✓</span>
-          <p>Updates automatically and is scan-tested before download.</p>
-        </div>
       </div>
 
       <aside class="preview-column" aria-label="QR code preview">
