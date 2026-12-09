@@ -1,6 +1,5 @@
 import QRCode from 'qrcode'
 import jsQR from 'jsqr'
-import { toUnicode } from 'punycode'
 import tlds from 'tlds'
 import logoSvg from './assets/logo.svg?raw'
 
@@ -10,7 +9,9 @@ const QR_CORNER_RADIUS_PERCENT = 2.25
 const NAVY = '#1b3e4a'
 const MIN_LOGO_CLEARANCE_MODULES = 1
 const LOGO_CLEARANCE_RATIO = 0.0
-const recognizedTlds = new Set(tlds.map((tld) => tld.toLowerCase()))
+const recognizedTlds = new Set(
+  tlds.map((tld) => new URL(`https://${tld}`).hostname.toLowerCase()),
+)
 
 export interface QrArtifact {
   svg: string
@@ -170,7 +171,7 @@ export function validateUrl(input: string): URL {
 
   const hostname = url.hostname.replace(/\.$/, '').toLowerCase()
   const hostnameLabels = hostname.split('.')
-  const tld = toUnicode(hostnameLabels.at(-1) ?? '').toLowerCase()
+  const tld = hostnameLabels.at(-1) ?? ''
   const hostnameIsValid = hostname.length <= 253 &&
     hostnameLabels.length > 1 &&
     hostnameLabels.every((label) =>
