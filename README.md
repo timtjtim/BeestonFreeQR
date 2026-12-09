@@ -13,10 +13,21 @@ contrasting color for verification.
 ## Run with Docker Compose
 
 ```sh
-docker compose up --build
+docker compose pull
+docker compose up -d
 ```
 
 Open [http://localhost:8080](http://localhost:8080).
+
+GitHub Actions publishes the container to GitHub Container Registry when
+changes are pushed to `main` or a `v*` version tag. Pull requests build the
+image without publishing it. On a server, run `docker compose pull` followed by
+`docker compose up -d` to deploy the published image without building the
+application there.
+
+The GHCR package may need to be made public in the repository's package
+settings for anonymous pulls. If it remains private, authenticate to GHCR on
+the server with a token that has package read access before pulling.
 
 ## Run locally
 

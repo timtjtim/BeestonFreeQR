@@ -1,7 +1,6 @@
 services:
   app:
-    build:
-      context: .
+    image: ghcr.io/timtjtim/beestonfreeqr:latest
     ports:
       - "8080:8080"
     restart: unless-stopped
