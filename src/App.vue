@@ -1,12 +1,20 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { createQrArtifact, qrColorOptions, type QrArtifact, type QrColor } from './qrService'
+import {
+  createPngDataUrl,
+  createQrArtifact,
+  qrColorOptions,
+  type QrArtifact,
+  type QrColor,
+} from './qrService'
 
 const input = ref('')
 const includeLogo = ref(true)
 const qrColor = ref<QrColor>('#1b3e4a')
 const generating = ref(false)
+const downloadingPng = ref(false)
 const errorMessage = ref('')
+const downloadError = ref('')
 const artifact = ref<QrArtifact | null>(null)
 let generationId = 0
 
@@ -53,6 +61,25 @@ function download(data: string, filename: string): void {
   link.href = data
   link.download = filename
   link.click()
+}
+
+async function downloadPng(): Promise<void> {
+  if (!artifact.value?.scannable || downloadingPng.value) {
+    return
+  }
+
+  downloadingPng.value = true
+  downloadError.value = ''
+  try {
+    const png = await createPngDataUrl(artifact.value.svg)
+    download(png, 'beeston-free-qr.png')
+  } catch (error) {
+    downloadError.value = error instanceof Error
+      ? error.message
+      : 'The PNG could not be created.'
+  } finally {
+    downloadingPng.value = false
+  }
 }
 </script>
 
@@ -143,7 +170,7 @@ function download(data: string, filename: string): void {
           <div class="qr-preview">
             <img
               v-if="artifact"
-              :src="artifact.png"
+              :src="`data:image/svg+xml;charset=utf-8,${encodeURIComponent(artifact.svg)}`"
               alt="Generated QR code"
               class="generated-qr"
             />
@@ -156,10 +183,10 @@ function download(data: string, filename: string): void {
             <button
               class="download-button"
               type="button"
-              :disabled="!artifact?.scannable"
-              @click="artifact && download(artifact.png, 'beeston-free-qr.png')"
+              :disabled="!artifact?.scannable || downloadingPng"
+              @click="downloadPng"
             >
-              Download PNG
+              {{ downloadingPng ? 'Preparing PNG…' : 'Download PNG' }}
               <span aria-hidden="true">↓</span>
               <span class="resolution">(1200 × 1200 PX)</span>
             </button>
@@ -172,6 +199,7 @@ function download(data: string, filename: string): void {
               SVG
             </button>
           </div>
+          <p v-if="downloadError" class="error-message" role="alert">{{ downloadError }}</p>
         </div>
         <p class="preview-footnote">
           <span aria-hidden="true">✦</span> HIGH RESOLUTION · PRINT READY

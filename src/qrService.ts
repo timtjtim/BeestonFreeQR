@@ -3,13 +3,14 @@ import jsQR from 'jsqr'
 import logoSvg from './assets/logo.svg?raw'
 
 const OUTPUT_SIZE = 1200
+const QR_MARGIN_MODULES = 4
+const QR_CORNER_RADIUS_PERCENT = 2.25
 const NAVY = '#1b3e4a'
 const MIN_LOGO_CLEARANCE_MODULES = 1
 const LOGO_CLEARANCE_RATIO = 0.0
 
 export interface QrArtifact {
   svg: string
-  png: string
   scannable: boolean
   scanabilityMessage: string
 }
@@ -26,15 +27,8 @@ function svgDataUri(svg: string): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
 }
 
-function addLogo(svg: string, backgroundColor: string, logoColor: string): string {
-  const viewBox = svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/)
-  if (!viewBox) {
-    throw new Error('The QR generator returned an SVG without a viewBox.')
-  }
-
-  const width = Number(viewBox[1])
-  const height = Number(viewBox[2])
-  const targetLogoSize = Math.min(width, height) * 0.2 * 0.9
+function getLogoGeometry(gridSize: number) {
+  const targetLogoSize = gridSize * 0.2 * 0.9
   const targetClearanceModules = Math.max(
     MIN_LOGO_CLEARANCE_MODULES,
     targetLogoSize * LOGO_CLEARANCE_RATIO,
@@ -46,33 +40,102 @@ function addLogo(svg: string, backgroundColor: string, logoColor: string): strin
   const logoSize = LOGO_CLEARANCE_RATIO * logoSizeWithRatio >= MIN_LOGO_CLEARANCE_MODULES
     ? logoSizeWithRatio
     : backingSize - MIN_LOGO_CLEARANCE_MODULES * 2
-  const backingX = Math.floor((width - backingSize) / 2)
-  const backingY = Math.floor((height - backingSize) / 2)
+  const backingX = Math.floor((gridSize - backingSize) / 2)
+  const backingY = Math.floor((gridSize - backingSize) / 2)
   const centerX = backingX + backingSize / 2
   const centerY = backingY + backingSize / 2
-  const tintedLogoSvg = logoSvg.replace(
-    /(fill:)\s*#[\da-f]{3,8}/gi,
-    `$1${logoColor}`,
-  )
-  const overlay = `
-    <rect x="${backingX}" y="${backingY}"
-      width="${backingSize}" height="${backingSize}"
-      fill="${backgroundColor}" stroke="${backgroundColor}" stroke-width="0.1"/>
-    <image x="${centerX - logoSize / 2}" y="${centerY - logoSize / 2}"
-      width="${logoSize}" height="${logoSize}" href="${svgDataUri(tintedLogoSvg)}"
-      preserveAspectRatio="xMidYMid meet"/>
-  `
 
-  return svg.replace('</svg>', `${overlay}</svg>`)
+  return {
+    backingSize,
+    backingX,
+    backingY,
+    logoSize,
+    centerX,
+    centerY,
+  }
 }
 
-function imageFromDataUrl(dataUrl: string): Promise<HTMLImageElement> {
+function createQrSvg(
+  modules: Uint8Array,
+  moduleCount: number,
+  qrColor: QrColor,
+  backgroundColor: string,
+  includeLogo: boolean,
+): string {
+  const gridSize = moduleCount + QR_MARGIN_MODULES * 2
+  const logo = includeLogo ? getLogoGeometry(gridSize) : null
+  let modulePath = ''
+
+  for (let row = 0; row < moduleCount; row += 1) {
+    let column = 0
+    while (column < moduleCount) {
+      const inLogoArea = logo !== null &&
+        column + QR_MARGIN_MODULES >= logo.backingX &&
+        column + QR_MARGIN_MODULES < logo.backingX + logo.backingSize &&
+        row + QR_MARGIN_MODULES >= logo.backingY &&
+        row + QR_MARGIN_MODULES < logo.backingY + logo.backingSize
+
+      if (inLogoArea || modules[row * moduleCount + column] !== 1) {
+        column += 1
+        continue
+      }
+
+      const runStart = column
+      while (column < moduleCount) {
+        const inLogoArea = logo !== null &&
+          column + QR_MARGIN_MODULES >= logo.backingX &&
+          column + QR_MARGIN_MODULES < logo.backingX + logo.backingSize &&
+          row + QR_MARGIN_MODULES >= logo.backingY &&
+          row + QR_MARGIN_MODULES < logo.backingY + logo.backingSize
+        if (inLogoArea || modules[row * moduleCount + column] !== 1) {
+          break
+        }
+        column += 1
+      }
+
+      const runLength = column - runStart
+      modulePath += `M${runStart + QR_MARGIN_MODULES} ${row + QR_MARGIN_MODULES}h${runLength}v1h-${runLength}z`
+    }
+  }
+
+  const logoColorSvg = logoSvg.replace(
+    /(fill:)\s*#[\da-f]{3,8}/gi,
+    `$1${qrColor}`,
+  )
+  const logoOverlay = logo
+    ? `
+      <rect x="${logo.backingX}" y="${logo.backingY}"
+        width="${logo.backingSize}" height="${logo.backingSize}"
+        fill="${backgroundColor}"/>
+      <image x="${logo.centerX - logo.logoSize / 2}" y="${logo.centerY - logo.logoSize / 2}"
+        width="${logo.logoSize}" height="${logo.logoSize}" href="${svgDataUri(logoColorSvg)}"
+        preserveAspectRatio="xMidYMid meet"/>
+    `
+    : ''
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${OUTPUT_SIZE}" height="${OUTPUT_SIZE}" viewBox="0 0 ${gridSize} ${gridSize}" shape-rendering="crispEdges"><rect width="${gridSize}" height="${gridSize}" rx="${QR_CORNER_RADIUS_PERCENT}%" ry="${QR_CORNER_RADIUS_PERCENT}%" fill="${backgroundColor}"/><path fill="${qrColor}" d="${modulePath}"/>${logoOverlay}</svg>`
+}
+
+function imageFromSvg(svg: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const image = new Image()
     image.onload = () => resolve(image)
-    image.onerror = () => reject(new Error('The generated QR image could not be loaded.'))
-    image.src = dataUrl
+    image.onerror = () => reject(new Error('The generated QR SVG could not be loaded.'))
+    image.src = svgDataUri(svg)
   })
+}
+
+export async function createPngDataUrl(svg: string): Promise<string> {
+  const image = await imageFromSvg(svg)
+  const canvas = document.createElement('canvas')
+  canvas.width = OUTPUT_SIZE
+  canvas.height = OUTPUT_SIZE
+  const context = canvas.getContext('2d')
+  if (!context) {
+    throw new Error('This browser does not support PNG rendering.')
+  }
+  context.drawImage(image, 0, 0, OUTPUT_SIZE, OUTPUT_SIZE)
+  return canvas.toDataURL('image/png')
 }
 
 export async function createQrArtifact(
@@ -101,28 +164,21 @@ export async function createQrArtifact(
   }
 
   const backgroundColor = colorOption.backgroundColor
-  const logoColor = qrColor
-  let svg = await QRCode.toString(url.href, {
-    type: 'svg',
+  const qrCode = QRCode.create(url.href, {
     errorCorrectionLevel: 'H',
-    margin: 4,
-    width: OUTPUT_SIZE,
-    color: {
-      dark: qrColor,
-      light: backgroundColor,
-    },
   })
-
-  if (includeLogo) {
-    svg = addLogo(svg, backgroundColor, logoColor)
-  }
-
-  const png = await rasterizeSvg(svg, backgroundColor)
+  const svg = createQrSvg(
+    qrCode.modules.data,
+    qrCode.modules.size,
+    qrColor,
+    backgroundColor,
+    includeLogo,
+  )
 
   let scannable = false
   let scanabilityMessage = 'Scan test failed — the QR code could not be decoded.'
   try {
-    const image = await imageFromDataUrl(png)
+    const image = await imageFromSvg(svg)
     const canvas = document.createElement('canvas')
     canvas.width = OUTPUT_SIZE
     canvas.height = OUTPUT_SIZE
@@ -150,24 +206,7 @@ export async function createQrArtifact(
 
   return {
     svg,
-    png,
     scannable,
     scanabilityMessage,
   }
-}
-
-async function rasterizeSvg(svg: string, backgroundColor: string): Promise<string> {
-  const image = await imageFromDataUrl(svgDataUri(svg))
-  const canvas = document.createElement('canvas')
-  canvas.width = OUTPUT_SIZE
-  canvas.height = OUTPUT_SIZE
-  const context = canvas.getContext('2d')
-  if (!context) {
-    throw new Error('This browser does not support PNG rendering.')
-  }
-
-  context.fillStyle = backgroundColor
-  context.fillRect(0, 0, OUTPUT_SIZE, OUTPUT_SIZE)
-  context.drawImage(image, 0, 0, OUTPUT_SIZE, OUTPUT_SIZE)
-  return canvas.toDataURL('image/png')
 }
