@@ -93,7 +93,7 @@ button {
   flex: 1;
   display: grid;
   grid-template-columns: 1.06fr 0.94fr;
-  align-items: center;
+  align-items: start;
   gap: 70px;
   padding: 64px 0 74px;
 }
@@ -165,6 +165,15 @@ h1 {
 .url-field:focus-within {
   border-color: #6d9c7d;
   box-shadow: 0 0 0 3px rgba(87, 141, 103, 0.12);
+}
+
+.url-field.has-error {
+  border-color: #c77922;
+  box-shadow: 0 0 0 1px #c77922;
+}
+
+.url-field.has-error:focus-within {
+  box-shadow: 0 0 0 3px rgba(199, 121, 34, 0.18);
 }
 
 .link-icon {
@@ -271,6 +280,10 @@ h1 {
 .color-warning[role="alert"] {
   border-left: 2px solid #c77922;
   padding-left: 8px;
+}
+
+.url-error-message {
+  margin-top: 8px;
 }
 
 .color-swatch {

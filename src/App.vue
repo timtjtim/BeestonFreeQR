@@ -5,6 +5,7 @@ import {
   createPngDataUrl,
   createQrArtifact,
   qrColorOptions,
+  validateUrl,
   type QrArtifact,
   type QrBackgroundColor,
   type QrColor,
@@ -30,6 +31,16 @@ watch([input, includeLogo, qrColor, backgroundColor], ([url, logo, color, backgr
   generating.value = Boolean(trimmedUrl)
 
   if (!trimmedUrl) {
+    return
+  }
+
+  try {
+    validateUrl(trimmedUrl)
+  } catch (error) {
+    errorMessage.value = error instanceof Error
+      ? error.message
+      : 'Enter a valid website address.'
+    generating.value = false
     return
   }
 
@@ -101,7 +112,7 @@ async function downloadPng(): Promise<void> {
 
         <div class="generator-card">
           <label for="url-input">Your destination URL</label>
-          <div class="url-field">
+          <div class="url-field" :class="{ 'has-error': errorMessage }">
             <span class="link-icon" aria-hidden="true">↗</span>
             <input
               id="url-input"
@@ -111,8 +122,12 @@ async function downloadPng(): Promise<void> {
               placeholder="example.com"
               autocomplete="url"
               required
+              :aria-invalid="Boolean(errorMessage)"
             />
           </div>
+          <p v-if="errorMessage" class="color-warning url-error-message" role="alert">
+            {{ errorMessage }}
+          </p>
 
           <div class="color-selector" role="group" aria-label="QR and background colours">
             <fieldset class="color-picker-group">
@@ -181,7 +196,6 @@ async function downloadPng(): Promise<void> {
             <span class="switch" aria-hidden="true"></span>
           </label>
 
-          <p v-if="errorMessage" class="error-message" role="alert">{{ errorMessage }}</p>
         </div>
 
         <div class="trust-note">

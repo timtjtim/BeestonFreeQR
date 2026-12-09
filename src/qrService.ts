@@ -1,5 +1,7 @@
 import QRCode from 'qrcode'
 import jsQR from 'jsqr'
+import { toUnicode } from 'punycode'
+import tlds from 'tlds'
 import logoSvg from './assets/logo.svg?raw'
 
 const OUTPUT_SIZE = 1200
@@ -8,6 +10,7 @@ const QR_CORNER_RADIUS_PERCENT = 2.25
 const NAVY = '#1b3e4a'
 const MIN_LOGO_CLEARANCE_MODULES = 1
 const LOGO_CLEARANCE_RATIO = 0.0
+const recognizedTlds = new Set(tlds.map((tld) => tld.toLowerCase()))
 
 export interface QrArtifact {
   svg: string
@@ -149,12 +152,7 @@ export async function createPngDataUrl(svg: string): Promise<string> {
   return canvas.toDataURL('image/png')
 }
 
-export async function createQrArtifact(
-  input: string,
-  includeLogo: boolean,
-  qrColor: QrColor,
-  backgroundColor: QrBackgroundColor,
-): Promise<QrArtifact> {
+export function validateUrl(input: string): URL {
   const inputWithProtocol = /^[a-z][a-z\d+.-]*:\/\//i.test(input)
     ? input
     : `https://${input}`
@@ -169,6 +167,29 @@ export async function createQrArtifact(
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
     throw new Error('Enter a URL that starts with http:// or https://.')
   }
+
+  const hostname = url.hostname.replace(/\.$/, '').toLowerCase()
+  const hostnameLabels = hostname.split('.')
+  const tld = toUnicode(hostnameLabels.at(-1) ?? '').toLowerCase()
+  const hostnameIsValid = hostname.length <= 253 &&
+    hostnameLabels.length > 1 &&
+    hostnameLabels.every((label) =>
+      label.length <= 63 && /^[a-z\d](?:[a-z\d-]*[a-z\d])?$/i.test(label),
+    )
+  if (!hostnameIsValid || !recognizedTlds.has(tld)) {
+    throw new Error('Enter a valid website address with a recognized domain extension, such as example.com.')
+  }
+
+  return url
+}
+
+export async function createQrArtifact(
+  input: string,
+  includeLogo: boolean,
+  qrColor: QrColor,
+  backgroundColor: QrBackgroundColor,
+): Promise<QrArtifact> {
+  const url = validateUrl(input)
 
   const qrColorIsValid = qrColorOptions.some((option) => option.value === qrColor)
   const backgroundColorIsValid = backgroundColorOptions.some((option) => option.value === backgroundColor)
